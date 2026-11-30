@@ -3,6 +3,7 @@ import { AppDataSource } from "../data-source";
 import { Situation } from "../entity/Situations";
 import { PaginationServices } from "../services/PaginationServices";
 import * as yup from "yup";
+import { Not } from "typeorm";
 
 const router = express.Router();
 
@@ -64,25 +65,40 @@ router.get("/situations/:id", async (req: Request, res: Response) => {
 //Rota POST
 router.post("/situations", async (req: Request, res: Response) => {
     try {
-        var data = req.body;
+        const data = req.body;
 
         const schema = yup.object().shape({
             nameSituation: yup.string()
+                .trim()
                 .required("O nome da situação é obrigatório!")
                 .min(3, "O nome da situação deve ter no mínimo 3 caracteres!")
-
         });
 
-        await schema.validate(data, { abortEarly: false });
+        // O validate retorna os dados já tratados (com trim aplicado)
+        const validatedData = await schema.validate(data, { abortEarly: false });
 
         const situationRepository = AppDataSource.getRepository(Situation);
-        const newSituation = situationRepository.create(data);
+
+        const existingSituation = await situationRepository.findOne({
+            where: { nameSituation: validatedData.nameSituation },
+        });
+
+        if (existingSituation) {
+            res.status(400).json({
+                message: "Já existe uma situação cadastrada com esse nome!",
+            });
+            return;
+        }
+
+        const newSituation = situationRepository.create(validatedData);
 
         await situationRepository.save(newSituation);
+
         res.status(201).json({
             message: "Situação criada com sucesso!",
             Situation: newSituation,
         });
+        return;
 
     } catch (error) {
         if (error instanceof yup.ValidationError) {
@@ -94,10 +110,8 @@ router.post("/situations", async (req: Request, res: Response) => {
 
         res.status(500).json({
             message: "Erro ao criar situação!",
-
         });
-
-
+        return;
     }
 });
 
@@ -118,7 +132,10 @@ router.put("/situations/:id", async (req: Request, res: Response) => {
         await schema.validate(data, { abortEarly: false });
 
         const situationRepository = AppDataSource.getRepository(Situation);
-        const situation = await situationRepository.findOneBy({ id: parseInt(id as string) });
+
+        const situationId = parseInt(id as string);
+
+        const situation = await situationRepository.findOneBy({ id: situationId });
 
         if (!situation) {
             res.status(404).json({
@@ -126,6 +143,22 @@ router.put("/situations/:id", async (req: Request, res: Response) => {
             });
             return;
         }
+
+        const existingSituation = await situationRepository.findOne({
+            where: {
+                nameSituation: data.nameSituation,
+                id: Not(situationId), // Excluir a situação atual da verificação de duplicidade
+            }
+        });
+
+        if (existingSituation) {
+            res.status(400).json({
+                message: "Situação já existe uma situação cadastrada com esse nome!",
+            });
+            return;
+        }
+
+
 
         //Atualizar os dados da situação com os novos valores
         situationRepository.merge(situation, data);
@@ -160,7 +193,8 @@ router.delete("/situations/:id", async (req: Request, res: Response) => {
     try {
         const { id } = req.params;
         const situationRepository = AppDataSource.getRepository(Situation);
-        const situation = await situationRepository.findOneBy({ id: parseInt(id as string) });
+        const situationId = parseInt(id as string);
+        const situation = await situationRepository.findOneBy({ id: situationId });
 
         if (!situation) {
             res.status(404).json({

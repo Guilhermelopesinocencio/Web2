@@ -3,6 +3,7 @@ import { AppDataSource } from "../data-source";
 import { ProductSituation } from "../entity/ProductSituations";
 import { PaginationServices } from "../services/PaginationServices";
 import * as yup from "yup";
+import { Not } from "typeorm";
 
 const router = express.Router();
 
@@ -69,29 +70,44 @@ router.get("/product-situations/:id", async (req: Request, res: Response) => {
 router.post("/product-situations", async (req: Request, res: Response) => {
     try {
         // Extrair os dados da nova situação de produto do corpo da requisição
-        var data = req.body;
+        const data = req.body;
 
         const schema = yup.object().shape({
-            nameSituation: yup.string()
+            name: yup.string()
+                .trim()
                 .required("O nome da situação é obrigatório!")
                 .min(3, "O nome da situação deve ter no mínimo 3 caracteres!")
-
         });
 
-        await schema.validate(data, { abortEarly: false });
+        // O validate retorna os dados já tratados (com trim aplicado)
+        const validatedData = await schema.validate(data, { abortEarly: false });
 
         // Obter o repositório da entidade ProductSituation
         const productSituationRepository = AppDataSource.getRepository(ProductSituation);
 
-        // Criar uma nova instância da entidade ProductSituation com os dados fornecidos
-        const newProductSituation = productSituationRepository.create(data);
+        // Verificar se já existe uma situação de produto com o mesmo nome
+        const existingProductSituation = await productSituationRepository.findOne({
+            where: { name: validatedData.name },
+        });
+
+        if (existingProductSituation) {
+            res.status(400).json({
+                message: "Já existe uma situação de produto cadastrada com esse nome!",
+            });
+            return;
+        }
+
+        // Criar uma nova instância da entidade ProductSituation com os dados validados
+        const newProductSituation = productSituationRepository.create(validatedData);
 
         // Salvar a nova situação de produto no banco de dados
         await productSituationRepository.save(newProductSituation);
+
         res.status(201).json({
             message: "Situação de produto criada com sucesso!",
             ProductSituation: newProductSituation,
         });
+        return;
 
     } catch (error) {
         if (error instanceof yup.ValidationError) {
@@ -101,13 +117,10 @@ router.post("/product-situations", async (req: Request, res: Response) => {
             return;
         }
 
-
         res.status(500).json({
             message: "Erro ao criar situação de produto!",
-
         });
-
-
+        return;
     }
 });
 
@@ -116,25 +129,26 @@ router.put("/product-situations/:id", async (req: Request, res: Response) => {
     try {
         // Extrair o ID da situação de produto dos parâmetros da rota
         const { id } = req.params;
+        const productSituationId = parseInt(id as string);
 
         // Extrair os dados atualizados da situação de produto do corpo da requisição
-        var data = req.body;
-
+        const data = req.body;
 
         const schema = yup.object().shape({
-            nameSituation: yup.string()
+            name: yup.string()
+                .trim()
                 .required("O nome da situação é obrigatório!")
                 .min(3, "O nome da situação deve ter no mínimo 3 caracteres!")
-
         });
 
-        await schema.validate(data, { abortEarly: false });
+        // O validate retorna os dados já tratados (com trim aplicado)
+        const validatedData = await schema.validate(data, { abortEarly: false });
 
         // Obter o repositório da entidade ProductSituation
         const productSituationRepository = AppDataSource.getRepository(ProductSituation);
 
         // Buscar a situação de produto existente pelo ID
-        const productSituation = await productSituationRepository.findOneBy({ id: parseInt(id as string) });
+        const productSituation = await productSituationRepository.findOneBy({ id: productSituationId });
 
         // Verificar se a situação de produto foi encontrada
         if (!productSituation) {
@@ -144,8 +158,23 @@ router.put("/product-situations/:id", async (req: Request, res: Response) => {
             return;
         }
 
+        // Verificar se outra situação de produto já usa esse nome
+        const existingProductSituation = await productSituationRepository.findOne({
+            where: {
+                name: validatedData.name,
+                id: Not(productSituationId), // Excluir a situação atual da verificação de duplicidade
+            },
+        });
+
+        if (existingProductSituation) {
+            res.status(400).json({
+                message: "Já existe uma situação de produto cadastrada com esse nome!",
+            });
+            return;
+        }
+
         // Atualizar os dados da situação de produto com os novos valores
-        productSituationRepository.merge(productSituation, data);
+        productSituationRepository.merge(productSituation, validatedData);
 
         // Salvar as alterações no banco de dados
         const updatedProductSituation = await productSituationRepository.save(productSituation);

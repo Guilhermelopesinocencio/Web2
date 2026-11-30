@@ -3,6 +3,7 @@ import { AppDataSource } from "../data-source";
 import { ProductCategory } from "../entity/ProductCategories";
 import { PaginationServices } from "../services/PaginationServices";
 import * as yup from "yup";
+import { Not } from "typeorm";
 
 const router = express.Router();
 
@@ -62,25 +63,41 @@ router.get("/product-categories/:id", async (req: Request, res: Response) => {
 //Rota POST para criar uma nova categoria de produto
 router.post("/product-categories", async (req: Request, res: Response) => {
     try {
-        var data = req.body;
+        const data = req.body;
 
         const schema = yup.object().shape({
-            nameCategory: yup.string()
+            name: yup.string()
+                .trim()
                 .required("O nome da categoria é obrigatório!")
                 .min(3, "O nome da categoria deve ter no mínimo 3 caracteres!")
-
         });
 
-        await schema.validate(data, { abortEarly: false });
+        // O validate retorna os dados já tratados (com trim aplicado)
+        const validatedData = await schema.validate(data, { abortEarly: false });
 
         const productCategoryRepository = AppDataSource.getRepository(ProductCategory);
-        const newProductCategory = productCategoryRepository.create(data);
+
+        // Verificar se já existe uma categoria de produto com o mesmo nome
+        const existingProductCategory = await productCategoryRepository.findOne({
+            where: { name: validatedData.name },
+        });
+
+        if (existingProductCategory) {
+            res.status(400).json({
+                message: "Já existe uma categoria de produto cadastrada com esse nome!",
+            });
+            return;
+        }
+
+        const newProductCategory = productCategoryRepository.create(validatedData);
 
         await productCategoryRepository.save(newProductCategory);
+
         res.status(201).json({
             message: "Categoria de produto criada com sucesso!",
             ProductCategory: newProductCategory,
         });
+        return;
 
     } catch (error) {
         if (error instanceof yup.ValidationError) {
@@ -92,10 +109,8 @@ router.post("/product-categories", async (req: Request, res: Response) => {
 
         res.status(500).json({
             message: "Erro ao criar categoria de produto!",
-
         });
-
-
+        return;
     }
 });
 
@@ -103,26 +118,28 @@ router.post("/product-categories", async (req: Request, res: Response) => {
 //Rota PUT para atualizar uma categoria de produto existente
 router.put("/product-categories/:id", async (req: Request, res: Response) => {
     try {
-
         // Extrair o ID da categoria de produto dos parâmetros da rota
         const { id } = req.params;
+        const productCategoryId = parseInt(id as string);
+
         // Extrair os dados atualizados da categoria de produto do corpo da requisição
-        var data = req.body;
+        const data = req.body;
 
         const schema = yup.object().shape({
-            nameCategory: yup.string()
+            name: yup.string()
+                .trim()
                 .required("O nome da categoria é obrigatório!")
                 .min(3, "O nome da categoria deve ter no mínimo 3 caracteres!")
-
         });
 
-        await schema.validate(data, { abortEarly: false });
+        // O validate retorna os dados já tratados (com trim aplicado)
+        const validatedData = await schema.validate(data, { abortEarly: false });
 
         // Obter o repositório da entidade ProductCategory
         const productCategoryRepository = AppDataSource.getRepository(ProductCategory);
 
         // Buscar a categoria de produto existente pelo ID
-        const productCategory = await productCategoryRepository.findOneBy({ id: parseInt(id as string) });
+        const productCategory = await productCategoryRepository.findOneBy({ id: productCategoryId });
 
         // Verificar se a categoria de produto foi encontrada
         if (!productCategory) {
@@ -132,8 +149,23 @@ router.put("/product-categories/:id", async (req: Request, res: Response) => {
             return;
         }
 
+        // Verificar se outra categoria de produto já usa esse nome
+        const existingProductCategory = await productCategoryRepository.findOne({
+            where: {
+                name: validatedData.name,
+                id: Not(productCategoryId), // Excluir a categoria atual da verificação de duplicidade
+            },
+        });
+
+        if (existingProductCategory) {
+            res.status(400).json({
+                message: "Já existe uma categoria de produto cadastrada com esse nome!",
+            });
+            return;
+        }
+
         // Atualizar os dados da categoria de produto com os novos valores
-        productCategoryRepository.merge(productCategory, data);
+        productCategoryRepository.merge(productCategory, validatedData);
 
         // Salvar as alterações no banco de dados
         const updatedProductCategory = await productCategoryRepository.save(productCategory);

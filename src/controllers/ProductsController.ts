@@ -4,6 +4,7 @@ import { AppDataSource } from "../data-source";
 import { Product } from "../entity/Products";
 import { PaginationServices } from "../services/PaginationServices";
 import * as yup from "yup";
+import { Not } from "typeorm";
 
 const router = express.Router();
 
@@ -66,16 +67,19 @@ router.get("/products/:id", async (req: Request, res: Response) => {
     }
 });
 
+
 // Rota POST para criar um novo produto
 router.post("/products", async (req: Request, res: Response) => {
     try {
-        var data = req.body;
+        const data = req.body;
 
         const schema = yup.object().shape({
             name: yup.string()
+                .trim()
                 .required("O campo name é obrigatório!")
                 .min(3, "O campo name deve ter no mínimo 3 caracteres!"),
             description: yup.string()
+                .trim()
                 .required("O campo description é obrigatório!")
                 .min(3, "O campo description deve ter no mínimo 3 caracteres!"),
             price: yup.number()
@@ -84,14 +88,27 @@ router.post("/products", async (req: Request, res: Response) => {
                 .positive("O campo price deve ser maior que zero!"),
         });
 
-        await schema.validate(data, { abortEarly: false });
+        // O validate retorna os dados já tratados (com trim aplicado)
+        const validatedData = await schema.validate(data, { abortEarly: false });
 
         // Gerar o slug automaticamente (ex.: "Camiseta Azul" -> "camiseta-azul")
-        data.slug = slugify(data.name, { lower: true, strict: true });
+        const slug = slugify(validatedData.name, { lower: true, strict: true });
 
         const productRepository = AppDataSource.getRepository(Product);
 
-        const newProduct = productRepository.create(data);
+        // Verificar se já existe um produto com o mesmo slug
+        const existingProduct = await productRepository.findOne({
+            where: { slug },
+        });
+
+        if (existingProduct) {
+            res.status(400).json({
+                message: "Já existe um produto cadastrado com esse nome!",
+            });
+            return;
+        }
+
+        const newProduct = productRepository.create({ ...validatedData, slug });
 
         await productRepository.save(newProduct);
 
@@ -109,7 +126,7 @@ router.post("/products", async (req: Request, res: Response) => {
             return;
         }
 
-        // Slug duplicado (violação da chave unique)
+        // Segunda proteção: violação da chave unique do slug
         if (error?.code === "ER_DUP_ENTRY") {
             res.status(409).json({
                 message: "Já existe um produto com esse nome (slug duplicado)!",
@@ -123,18 +140,23 @@ router.post("/products", async (req: Request, res: Response) => {
         return;
     }
 });
+
+
 // Rota PUT para atualizar um produto existente
 router.put("/products/:id", async (req: Request, res: Response) => {
     try {
         const { id } = req.params;
+        const productId = parseInt(id as string);
 
-        var data = req.body;
+        const data = req.body;
 
         const schema = yup.object().shape({
             name: yup.string()
+                .trim()
                 .required("O campo name é obrigatório!")
                 .min(3, "O campo name deve ter no mínimo 3 caracteres!"),
             description: yup.string()
+                .trim()
                 .required("O campo description é obrigatório!")
                 .min(3, "O campo description deve ter no mínimo 3 caracteres!"),
             price: yup.number()
@@ -143,11 +165,12 @@ router.put("/products/:id", async (req: Request, res: Response) => {
                 .positive("O campo price deve ser maior que zero!"),
         });
 
-        await schema.validate(data, { abortEarly: false });
+        // O validate retorna os dados já tratados (com trim aplicado)
+        const validatedData = await schema.validate(data, { abortEarly: false });
 
         const productRepository = AppDataSource.getRepository(Product);
 
-        const product = await productRepository.findOneBy({ id: parseInt(id as string) });
+        const product = await productRepository.findOneBy({ id: productId });
 
         if (!product) {
             res.status(404).json({
@@ -156,10 +179,25 @@ router.put("/products/:id", async (req: Request, res: Response) => {
             return;
         }
 
-        // Como o name agora é obrigatório, o slug é sempre regerado
-        data.slug = slugify(data.name, { lower: true, strict: true });
+        // O slug é sempre regerado a partir do name
+        const slug = slugify(validatedData.name, { lower: true, strict: true });
 
-        productRepository.merge(product, data);
+        // Verificar se outro produto já usa esse slug
+        const existingProduct = await productRepository.findOne({
+            where: {
+                slug,
+                id: Not(productId), // Excluir o produto atual da verificação de duplicidade
+            },
+        });
+
+        if (existingProduct) {
+            res.status(400).json({
+                message: "Já existe um produto cadastrado com esse nome!",
+            });
+            return;
+        }
+
+        productRepository.merge(product, { ...validatedData, slug });
 
         const updatedProduct = await productRepository.save(product);
 
