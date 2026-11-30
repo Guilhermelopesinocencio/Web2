@@ -78,6 +78,11 @@ router.post("/products", async (req: Request, res: Response) => {
                 .trim()
                 .required("O campo name é obrigatório!")
                 .min(3, "O campo name deve ter no mínimo 3 caracteres!"),
+            slug: yup.string()
+                .trim()
+                .required("O campo slug é obrigatório!")
+                .min(3, "O campo slug deve ter no mínimo 3 caracteres!")
+                .max(255, "O campo slug deve ter no máximo 255 caracteres!"),
             description: yup.string()
                 .trim()
                 .required("O campo description é obrigatório!")
@@ -155,6 +160,11 @@ router.put("/products/:id", async (req: Request, res: Response) => {
                 .trim()
                 .required("O campo name é obrigatório!")
                 .min(3, "O campo name deve ter no mínimo 3 caracteres!"),
+            slug: yup.string()
+                .trim()
+                .required("O campo slug é obrigatório!")
+                .min(3, "O campo slug deve ter no mínimo 3 caracteres!")
+                .max(255, "O campo slug deve ter no máximo 255 caracteres!"),
             description: yup.string()
                 .trim()
                 .required("O campo description é obrigatório!")
