@@ -6,11 +6,12 @@ import * as yup from "yup";
 import { Not } from "typeorm";
 import bcrypt from "bcryptjs";
 import { Situation } from "../entity/Situations";
+import { verifyToken } from "../middlewares/authMiddleware";
 
 const router = express.Router();
 
 // Rota GET para listar todos os usuários com paginação
-router.get("/users", async (req: Request, res: Response) => {
+router.get("/users", verifyToken, async (req: Request, res: Response) => {
     try {
         const userRepository = AppDataSource.getRepository(User);
 
@@ -35,7 +36,7 @@ router.get("/users", async (req: Request, res: Response) => {
 });
 
 // Rota GET para visualizar um usuário específico
-router.get("/users/:id", async (req: Request, res: Response) => {
+router.get("/users/:id", verifyToken, async (req: Request, res: Response) => {
     try {
         const { id } = req.params;
 
@@ -67,7 +68,7 @@ router.get("/users/:id", async (req: Request, res: Response) => {
     }
 });
 
-router.post("/users", async (req: Request, res: Response) => {
+router.post("/users", verifyToken, async (req: Request, res: Response) => {
     try {
         const data = req.body;
 
@@ -156,7 +157,7 @@ router.post("/users", async (req: Request, res: Response) => {
 });
 
 
-router.put("/users-password/:id", async (req: Request, res: Response) => {
+router.put("/users-password/:id", verifyToken, async (req: Request, res: Response) => {
     try {
         const { id } = req.params;
         const data = req.body;
@@ -207,7 +208,7 @@ router.put("/users-password/:id", async (req: Request, res: Response) => {
 
 
 
-router.put("/users/:id", async (req: Request, res: Response) => {
+router.put("/users/:id", verifyToken, async (req: Request, res: Response) => {
     try {
         const { id } = req.params;
         const data = req.body;
@@ -310,7 +311,7 @@ router.put("/users/:id", async (req: Request, res: Response) => {
     }
 });
 
-router.delete("/users/:id", async (req: Request, res: Response) => {
+router.delete("/users/:id", verifyToken, async (req: Request, res: Response) => {
     try {
         const { id } = req.params;
 

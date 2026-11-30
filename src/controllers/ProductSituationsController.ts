@@ -4,11 +4,12 @@ import { ProductSituation } from "../entity/ProductSituations";
 import { PaginationServices } from "../services/PaginationServices";
 import * as yup from "yup";
 import { Not } from "typeorm";
+import { verifyToken } from "../middlewares/authMiddleware";
 
 const router = express.Router();
 
 //Rota GET para listar todas as situações de produtos com paginação
-router.get("/product-situations", async (req: Request, res: Response) => {
+router.get("/product-situations", verifyToken, async (req: Request, res: Response) => {
     try {
         // Buscar todas as situações de produtos no banco de dados
         const productSituationRepository = AppDataSource.getRepository(ProductSituation);
@@ -35,7 +36,7 @@ router.get("/product-situations", async (req: Request, res: Response) => {
 });
 
 //Rota GET para visualizar uma situação de produto específica
-router.get("/product-situations/:id", async (req: Request, res: Response) => {
+router.get("/product-situations/:id", verifyToken, async (req: Request, res: Response) => {
     try {
         // Extrair o ID da situação de produto dos parâmetros da rota
         const { id } = req.params;
@@ -67,7 +68,7 @@ router.get("/product-situations/:id", async (req: Request, res: Response) => {
 });
 
 //Rota POST para criar uma nova situação de produto
-router.post("/product-situations", async (req: Request, res: Response) => {
+router.post("/product-situations", verifyToken, async (req: Request, res: Response) => {
     try {
         // Extrair os dados da nova situação de produto do corpo da requisição
         const data = req.body;
@@ -125,7 +126,7 @@ router.post("/product-situations", async (req: Request, res: Response) => {
 });
 
 //Rota PUT para atualizar uma situação de produto existente
-router.put("/product-situations/:id", async (req: Request, res: Response) => {
+router.put("/product-situations/:id", verifyToken, async (req: Request, res: Response) => {
     try {
         // Extrair o ID da situação de produto dos parâmetros da rota
         const { id } = req.params;
@@ -202,7 +203,7 @@ router.put("/product-situations/:id", async (req: Request, res: Response) => {
 });
 
 //Rota DELETE para excluir uma situação de produto existente
-router.delete("/product-situations/:id", async (req: Request, res: Response) => {
+router.delete("/product-situations/:id", verifyToken, async (req: Request, res: Response) => {
     try {
         // Extrair o ID da situação de produto dos parâmetros da rota
         const { id } = req.params;

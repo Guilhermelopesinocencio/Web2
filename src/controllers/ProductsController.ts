@@ -5,11 +5,12 @@ import { Product } from "../entity/Products";
 import { PaginationServices } from "../services/PaginationServices";
 import * as yup from "yup";
 import { Not } from "typeorm";
+import { verifyToken } from "../middlewares/authMiddleware";
 
 const router = express.Router();
 
 // Rota GET para listar todos os produtos com paginação
-router.get("/products", async (req: Request, res: Response) => {
+router.get("/products", verifyToken, async (req: Request, res: Response) => {
     try {
         const productRepository = AppDataSource.getRepository(Product);
 
@@ -34,7 +35,7 @@ router.get("/products", async (req: Request, res: Response) => {
 });
 
 // Rota GET para visualizar um produto específico
-router.get("/products/:id", async (req: Request, res: Response) => {
+router.get("/products/:id", verifyToken, async (req: Request, res: Response) => {
     try {
         const { id } = req.params;
 
@@ -69,7 +70,7 @@ router.get("/products/:id", async (req: Request, res: Response) => {
 
 
 // Rota POST para criar um novo produto
-router.post("/products", async (req: Request, res: Response) => {
+router.post("/products", verifyToken, async (req: Request, res: Response) => {
     try {
         const data = req.body;
 
@@ -148,7 +149,7 @@ router.post("/products", async (req: Request, res: Response) => {
 
 
 // Rota PUT para atualizar um produto existente
-router.put("/products/:id", async (req: Request, res: Response) => {
+router.put("/products/:id", verifyToken, async (req: Request, res: Response) => {
     try {
         const { id } = req.params;
         const productId = parseInt(id as string);
@@ -240,7 +241,7 @@ router.put("/products/:id", async (req: Request, res: Response) => {
 });
 
 // Rota DELETE para excluir um produto existente
-router.delete("/products/:id", async (req: Request, res: Response) => {
+router.delete("/products/:id", verifyToken, async (req: Request, res: Response) => {
     try {
         const { id } = req.params;
 

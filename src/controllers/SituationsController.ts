@@ -4,11 +4,12 @@ import { Situation } from "../entity/Situations";
 import { PaginationServices } from "../services/PaginationServices";
 import * as yup from "yup";
 import { Not } from "typeorm";
+import { verifyToken } from "../middlewares/authMiddleware";
 
 const router = express.Router();
 
 //Criar Lista
-router.get("/situations", async (req: Request, res: Response) => {
+router.get("/situations", verifyToken, async (req: Request, res: Response) => {
     try {
         // Buscar todas as situações no banco de dados
         const situationRepository = AppDataSource.getRepository(Situation);
@@ -37,7 +38,7 @@ router.get("/situations", async (req: Request, res: Response) => {
 });
 
 //Rota GET para visualizar uma situação específica
-router.get("/situations/:id", async (req: Request, res: Response) => {
+router.get("/situations/:id", verifyToken, async (req: Request, res: Response) => {
     try {
         const { id } = req.params;
         const situationRepository = AppDataSource.getRepository(Situation);
@@ -63,7 +64,7 @@ router.get("/situations/:id", async (req: Request, res: Response) => {
 });
 
 //Rota POST
-router.post("/situations", async (req: Request, res: Response) => {
+router.post("/situations", verifyToken, async (req: Request, res: Response) => {
     try {
         const data = req.body;
 
@@ -117,7 +118,7 @@ router.post("/situations", async (req: Request, res: Response) => {
 
 
 //Rota PUT Atualizar uma situação específica
-router.put("/situations/:id", async (req: Request, res: Response) => {
+router.put("/situations/:id", verifyToken, async (req: Request, res: Response) => {
     try {
         const { id } = req.params;
         var data = req.body;
@@ -189,7 +190,7 @@ router.put("/situations/:id", async (req: Request, res: Response) => {
 
 
 //Rota DELETE uma situação específica
-router.delete("/situations/:id", async (req: Request, res: Response) => {
+router.delete("/situations/:id", verifyToken, async (req: Request, res: Response) => {
     try {
         const { id } = req.params;
         const situationRepository = AppDataSource.getRepository(Situation);

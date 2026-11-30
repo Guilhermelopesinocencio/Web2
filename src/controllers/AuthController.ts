@@ -1,6 +1,7 @@
 import express, { Request, Response } from "express";
 import { AuthService } from "../services/AuthService";
 
+
 const router = express.Router();
 
 router.post("/", async (req: Request, res: Response) => {

@@ -4,11 +4,12 @@ import { ProductCategory } from "../entity/ProductCategories";
 import { PaginationServices } from "../services/PaginationServices";
 import * as yup from "yup";
 import { Not } from "typeorm";
+import { verifyToken } from "../middlewares/authMiddleware";
 
 const router = express.Router();
 
 //Rota GET para listar todas as categorias de produtos com paginação
-router.get("/product-categories", async (req: Request, res: Response) => {
+router.get("/product-categories", verifyToken, async (req: Request, res: Response) => {
     try {
 
         // Buscar todas as categorias de produtos no banco de dados
@@ -36,7 +37,7 @@ router.get("/product-categories", async (req: Request, res: Response) => {
 });
 
 //Rota GET para visualizar uma categoria de produto específica
-router.get("/product-categories/:id", async (req: Request, res: Response) => {
+router.get("/product-categories/:id", verifyToken, async (req: Request, res: Response) => {
     try {
         const { id } = req.params;
         const productCategoryRepository = AppDataSource.getRepository(ProductCategory);
@@ -61,7 +62,7 @@ router.get("/product-categories/:id", async (req: Request, res: Response) => {
 });
 
 //Rota POST para criar uma nova categoria de produto
-router.post("/product-categories", async (req: Request, res: Response) => {
+router.post("/product-categories", verifyToken, async (req: Request, res: Response) => {
     try {
         const data = req.body;
 
@@ -116,7 +117,7 @@ router.post("/product-categories", async (req: Request, res: Response) => {
 
 
 //Rota PUT para atualizar uma categoria de produto existente
-router.put("/product-categories/:id", async (req: Request, res: Response) => {
+router.put("/product-categories/:id", verifyToken, async (req: Request, res: Response) => {
     try {
         // Extrair o ID da categoria de produto dos parâmetros da rota
         const { id } = req.params;
@@ -193,7 +194,7 @@ router.put("/product-categories/:id", async (req: Request, res: Response) => {
 });
 
 //Rota DELETE para excluir uma categoria de produto existente
-router.delete("/product-categories/:id", async (req: Request, res: Response) => {
+router.delete("/product-categories/:id", verifyToken, async (req: Request, res: Response) => {
     try {
         const { id } = req.params;
         const productCategoryRepository = AppDataSource.getRepository(ProductCategory);
