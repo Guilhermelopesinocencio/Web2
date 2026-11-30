@@ -36,17 +36,17 @@ export default class CreateUsersSeeds {
         const passwordHash = await bcrypt.hash('123456', 10);
 
         // Dados dos usuários a serem criados
-        const usersData = [
+        const users = [
             {
+                id: 1,
                 name: 'Administrador',
                 email: 'admin@teste.com',
-                password: passwordHash,
+                password: await bcrypt.hash('adminpassword', 10),
                 situation: situations[0],
             },
-        ]
+        ];
 
-        // Criar os usuários no banco de dados
-        await userRepository.save(usersData);
+        await userRepository.save(users);
         console.log('Seeds de usuários criadas com sucesso!');
     }
 }

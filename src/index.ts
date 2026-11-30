@@ -17,6 +17,7 @@ import ProductCategoriesController from "./controllers/ProductCategoriesControll
 import ProductSituationsController from "./controllers/ProductSituationsController";
 import ProductsController from "./controllers/ProductsController";
 import TestConnectionController from "./controllers/TestConnectionController";
+import UsersController from "./controllers/UsersController";
 
 
 //Rota para autenticação de usuários
@@ -26,6 +27,7 @@ app.use("/", ProductCategoriesController);
 app.use("/", ProductSituationsController);
 app.use("/", ProductsController);
 app.use("/", TestConnectionController);
+app.use("/", UsersController);
 
 //Iniciando o servidor na porta definida no arquivo .env
 app.listen(process.env.PORT, () => {

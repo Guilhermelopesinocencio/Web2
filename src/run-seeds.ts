@@ -33,6 +33,8 @@ const runSeeds = async () => {
         const productsSeeds = new CreateProductsSeeds();
         await productsSeeds.run(AppDataSource);
 
+
+
     } catch (error) {
 
         console.log('Erro ao executar as seeds:', error);
