@@ -41,7 +41,7 @@ export default class CreateUsersSeeds {
                 id: 1,
                 name: 'Administrador',
                 email: 'admin@teste.com',
-                password: await bcrypt.hash('adminpassword', 10),
+                password: await bcrypt.hash('123456', 10),
                 situation: situations[0],
             },
         ];

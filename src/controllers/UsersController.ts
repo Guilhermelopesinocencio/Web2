@@ -105,6 +105,9 @@ router.post("/users", async (req: Request, res: Response) => {
             return;
         }
 
+        validatedData.password = await bcrypt.hash(validatedData.password, 10);
+
+
         // Verificar se a situação informada existe
         const situation = await situationRepository.findOneBy({ id: validatedData.situation });
 
@@ -151,6 +154,57 @@ router.post("/users", async (req: Request, res: Response) => {
         return;
     }
 });
+
+
+router.put("/users-password/:id", async (req: Request, res: Response) => {
+    try {
+        const { id } = req.params;
+        const data = req.body;
+
+        const schema = yup.object().shape({
+            password: yup.string()
+                .required("A senha é obrigatória!")
+                .min(6, "A senha deve ter no mínimo 6 caracteres!"),
+        });
+
+        const validatedData = await schema.validate(data, { abortEarly: false });
+
+        const userRepository = AppDataSource.getRepository(User);
+
+        const user = await userRepository.findOneBy({ id: parseInt(id as string) });
+
+        if (!user) {
+            res.status(404).json({
+                message: "Usuário não encontrado!",
+            });
+            return;
+        }
+
+        data.password = await bcrypt.hash(validatedData.password, 10);
+
+        userRepository.merge(user, data);
+
+        const updatedUser = await userRepository.save(user);
+
+        res.status(200).json({
+            message: "Senha atualizada com sucesso!",
+            user: updatedUser,
+        });
+
+    } catch (error) {
+        if (error instanceof yup.ValidationError) {
+            res.status(400).json({
+                message: error.errors,
+            });
+            return;
+        }
+
+        res.status(500).json({
+            message: "Erro ao atualizar senha!",
+        });
+    }
+});
+
 
 
 router.put("/users/:id", async (req: Request, res: Response) => {
