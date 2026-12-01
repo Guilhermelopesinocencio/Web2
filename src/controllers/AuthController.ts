@@ -4,6 +4,7 @@ import * as yup from "yup";
 import { AppDataSource } from "../data-source";
 import { User } from "../entity/Users";
 import crypto from "crypto";
+import nodemailer from "nodemailer";
 
 
 const router = express.Router();
@@ -45,11 +46,10 @@ router.post("/", async (req: Request, res: Response) => {
 });
 
 
-//rota para recuper senha
+//rota para recuperar senha
 router.post("/recover-password", async (req: Request, res: Response) => {
     try {
-
-        var data = req.body;
+        const data = req.body;
 
         const schema = yup.object().shape({
             urlRecoverPassword: yup.string()
@@ -61,11 +61,12 @@ router.post("/recover-password", async (req: Request, res: Response) => {
                 .required("O campo email é obrigatório!"),
         });
 
-        await schema.validate(data, { abortEarly: false });
+        // O validate retorna os dados já tratados (com trim aplicado)
+        const validatedData = await schema.validate(data, { abortEarly: false });
 
         const userRepository = AppDataSource.getRepository(User);
 
-        const user = await userRepository.findOneBy({ email: data.email });
+        const user = await userRepository.findOneBy({ email: validatedData.email });
 
         if (!user) {
             res.status(404).json({
@@ -74,18 +75,65 @@ router.post("/recover-password", async (req: Request, res: Response) => {
             return;
         }
 
-
         //gerar um token aleatorio para recuperar a senha
         user.recoverPassword = crypto.randomBytes(20).toString("hex");
 
         //salvar o token no banco de dados
         await userRepository.save(user);
 
-        res.status(200).json({
-            message: "Token de recuperação de senha gerado com sucesso!",
-            urlRecoverPassword: `${data.urlRecoverPassword}?email=${data.email}&key=${user.recoverPassword}`,
-            key: user.recoverPassword,
+        // Montar o link de recuperação uma única vez
+        const link = `${validatedData.urlRecoverPassword}?email=${validatedData.email}&key=${user.recoverPassword}`;
+
+        // Nome da empresa vem do .env (APP="Guilherme Software")
+        const empresa = process.env.APP || "Guilherme Software";
+
+        //criar variavel com as credenciais do serviço para enviar email
+        const transport = nodemailer.createTransport({
+            host: process.env.EMAIL_HOST,
+            port: Number(process.env.EMAIL_PORT),
+            secure: false,
+            auth: {
+                user: process.env.EMAIL_USER,
+                pass: process.env.EMAIL_PASS,
+            },
         });
+
+        // criar a variavel com o conteudo do email
+        const mensagemContent = {
+            from: process.env.EMAIL_FROM,
+            to: user.email,
+            subject: "Recuperar Senha",
+            text: `Prezado(a) ${user.name}\n\n` +
+                `Informamos que a sua solicitação de alteração de senha foi recebida com sucesso.\n\n` +
+                `Clique no link para criar uma nova senha em nosso sistema: ${link}\n\n` +
+                `Esta mensagem foi enviada a você pela empresa ${empresa}.\n\n` +
+                `Você está recebendo porque está cadastrado no banco de dados da empresa ${empresa}. ` +
+                `Nenhum e-mail enviado pela empresa ${empresa} tem arquivos anexados ou solicita o preenchimento de senhas e informações cadastrais.`,
+            html: `
+                <p>Prezado(a) ${user.name}</p>
+                <p>Informamos que a sua solicitação de alteração de senha foi recebida com sucesso.</p>
+                <p>Clique no link para criar uma nova senha em nosso sistema: <a href="${link}">${link}</a></p>
+                <p>Esta mensagem foi enviada a você pela empresa ${empresa}.</p>
+                <p>Você está recebendo porque está cadastrado no banco de dados da empresa ${empresa}.
+                Nenhum e-mail enviado pela empresa ${empresa} tem arquivos anexados ou solicita o preenchimento de senhas e informações cadastrais.</p>
+            `,
+        };
+
+        // Enviar o e-mail e aguardar o resultado
+        try {
+            await transport.sendMail(mensagemContent);
+        } catch (err) {
+            console.log("Erro ao enviar email de recuperação de senha: ", err);
+            res.status(500).json({
+                message: `E-mail não enviado, tente novamente ou contate ${process.env.EMAIL_ADM}`,
+            });
+            return;
+        }
+
+        res.status(200).json({
+            message: "E-mail enviado! Verifique sua caixa de entrada ou spam.",
+        });
+        return;
 
     } catch (error: any) {
         if (error instanceof yup.ValidationError) {
