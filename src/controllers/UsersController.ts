@@ -106,7 +106,7 @@ router.post("/users", verifyToken, async (req: Request, res: Response) => {
             return;
         }
 
-        validatedData.password = await bcrypt.hash(validatedData.password, 10);
+        //validatedData.password = await bcrypt.hash(validatedData.password, 10);
 
 
         // Verificar se a situação informada existe
@@ -120,12 +120,12 @@ router.post("/users", verifyToken, async (req: Request, res: Response) => {
         }
 
         // Gerar o hash da senha
-        const passwordHash = await bcrypt.hash(validatedData.password, 10);
+        //const passwordHash = await bcrypt.hash(validatedData.password, 10);
 
         const newUser = userRepository.create({
             name: validatedData.name,
             email: validatedData.email,
-            password: passwordHash,
+            password: validatedData.password,
             situation: situation,
         });
 
@@ -181,7 +181,7 @@ router.put("/users-password/:id", verifyToken, async (req: Request, res: Respons
             return;
         }
 
-        data.password = await bcrypt.hash(validatedData.password, 10);
+        //data.password = await bcrypt.hash(validatedData.password, 10);
 
         userRepository.merge(user, data);
 
@@ -278,9 +278,9 @@ router.put("/users/:id", verifyToken, async (req: Request, res: Response) => {
         };
 
         // Só atualiza a senha se ela foi enviada
-        if (validatedData.password) {
-            updateData.password = await bcrypt.hash(validatedData.password, 10);
-        }
+        //if (validatedData.password) {
+        //updateData.password = await bcrypt.hash(validatedData.password, 10);
+        //}
 
         userRepository.merge(user, updateData);
 
