@@ -68,6 +68,7 @@ router.get("/users/:id", verifyToken, async (req: Request, res: Response) => {
     }
 });
 
+// Rota POST para criar um novo usuário
 router.post("/users", verifyToken, async (req: Request, res: Response) => {
     try {
         const data = req.body;

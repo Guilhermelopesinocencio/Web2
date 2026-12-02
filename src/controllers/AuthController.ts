@@ -5,6 +5,9 @@ import { AppDataSource } from "../data-source";
 import { User } from "../entity/Users";
 import crypto from "crypto";
 import nodemailer from "nodemailer";
+import { verifyToken } from "../middlewares/authMiddleware";
+import { Situation } from "../entity/Situations";
+
 
 
 const router = express.Router();
@@ -44,6 +47,107 @@ router.post("/", async (req: Request, res: Response) => {
 
 
 });
+
+
+// Rota para validar o token JWT
+router.get("/validate-token", verifyToken, async (req: Request, res: Response) => {
+    res.status(200).json({
+        message: "Token válido!",
+        userId: (req as any).userId,
+    });
+
+
+});
+
+
+
+// Rota POST para criar um novo usuário
+router.post("/new-users", verifyToken, async (req: Request, res: Response) => {
+    try {
+        const data = req.body;
+
+        const schema = yup.object().shape({
+            name: yup.string()
+                .trim()
+                .required("O nome é obrigatório!")
+                .min(3, "O nome deve ter no mínimo 3 caracteres!"),
+            email: yup.string()
+                .trim()
+                .email("O email deve ser válido!")
+                .required("O email é obrigatório!"),
+            password: yup.string()
+                .required("A senha é obrigatória!")
+                .min(6, "A senha deve ter no mínimo 6 caracteres!"),
+            situation: yup.number()
+                .required("A situação é obrigatória!"),
+        });
+
+        // O validate retorna os dados já tratados (com trim aplicado)
+        const validatedData = await schema.validate(data, { abortEarly: false });
+
+        const userRepository = AppDataSource.getRepository(User);
+        const situationRepository = AppDataSource.getRepository(Situation);
+
+        // Verificar se o email já está cadastrado
+        const existingUser = await userRepository.findOne({
+            where: { email: validatedData.email },
+        });
+
+        if (existingUser) {
+            res.status(400).json({
+                message: "Já existe um usuário cadastrado com esse email!",
+            });
+            return;
+        }
+
+        // Verificar se a situação informada existe
+        const situation = await situationRepository.findOneBy({ id: validatedData.situation });
+
+        if (!situation) {
+            res.status(400).json({
+                message: "A situação informada não existe!",
+            });
+            return;
+        }
+
+        // A criptografia da senha é feita pelo hook @BeforeInsert da entidade User
+        const newUser = userRepository.create({
+            name: validatedData.name,
+            email: validatedData.email,
+            password: validatedData.password,
+            situation: situation,
+        });
+
+        await userRepository.save(newUser);
+
+        // Não devolver a senha na resposta
+        res.status(201).json({
+            message: "Usuário criado com sucesso!",
+            user: {
+                id: newUser.id,
+                name: newUser.name,
+                email: newUser.email,
+                situation: newUser.situation,
+            },
+        });
+        return;
+
+    } catch (error) {
+        if (error instanceof yup.ValidationError) {
+            res.status(400).json({
+                message: error.errors,
+            });
+            return;
+        }
+
+        console.log(error);
+        res.status(500).json({
+            message: "Erro ao criar usuário!",
+        });
+        return;
+    }
+});
+
 
 
 //rota para recuperar senha
@@ -200,9 +304,9 @@ router.post("/validate-recover-password", async (req: Request, res: Response) =>
 
 
 
+// Rota para atualizar a senha usando a chave de recuperação
 router.put("/update-password", async (req: Request, res: Response) => {
     try {
-
         const data = req.body;
 
         const schema = yup.object().shape({
@@ -218,12 +322,14 @@ router.put("/update-password", async (req: Request, res: Response) => {
                 .min(6, "A senha deve ter no mínimo 6 caracteres!"),
         });
 
-        // O validate retorna os dados já tratados (com trim aplicado)
         const validatedData = await schema.validate(data, { abortEarly: false });
 
         const userRepository = AppDataSource.getRepository(User);
 
-        const user = await userRepository.findOneBy({ email: validatedData.email, recoverPassword: validatedData.recoverPassword });
+        const user = await userRepository.findOneBy({
+            email: validatedData.email,
+            recoverPassword: validatedData.recoverPassword,
+        });
 
         if (!user) {
             res.status(404).json({
@@ -232,13 +338,10 @@ router.put("/update-password", async (req: Request, res: Response) => {
             return;
         }
 
-        //atribuir valor nulo para a coluna recoverPassword
-        data.recoveryPassword = null;
+        // A criptografia é feita pelo hook @BeforeUpdate da entidade User
+        user.password = validatedData.password;
+        user.recoverPassword = null;
 
-        // Atualizar os dados do usuário com os dados validados
-        userRepository.merge(user, data);
-
-        // Salvar as alterações no banco de dados
         await userRepository.save(user);
 
         res.status(200).json({
@@ -255,7 +358,7 @@ router.put("/update-password", async (req: Request, res: Response) => {
         }
 
         res.status(500).json({
-            message: "Chave de recuperação de senha inválida!",
+            message: "Erro ao atualizar senha!",
         });
         return;
     }
