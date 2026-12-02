@@ -21,7 +21,7 @@ router.get("/products", verifyToken, async (req: Request, res: Response) => {
         const limite = Number(req.query.limit) || 10;
 
         // Chamar o serviço de paginação para obter os dados paginados
-        const result = await PaginationServices.paginate(productRepository, page, limite, { id: "DESC" });
+        const result = await PaginationServices.paginate(productRepository, page, limite, { id: "DESC" }, { productSituation: true, productCategory: true });
 
         res.status(200).json(result);
         return;

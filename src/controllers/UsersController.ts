@@ -4,11 +4,20 @@ import { User } from "../entity/Users";
 import { PaginationServices } from "../services/PaginationServices";
 import * as yup from "yup";
 import { Not } from "typeorm";
-import bcrypt from "bcryptjs";
 import { Situation } from "../entity/Situations";
 import { verifyToken } from "../middlewares/authMiddleware";
 
 const router = express.Router();
+
+// Monta o usuário só com os campos seguros (sem password e sem recoverPassword)
+const toSafeUser = (user: User) => ({
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    situation: user.situation,
+    createdAt: user.createdAt,
+    updatedAt: user.updatedAt,
+});
 
 // Rota GET para listar todos os usuários com paginação
 router.get("/users", verifyToken, async (req: Request, res: Response) => {
@@ -22,9 +31,12 @@ router.get("/users", verifyToken, async (req: Request, res: Response) => {
         const limite = Number(req.query.limit) || 10;
 
         // Chamar o serviço de paginação para obter os dados paginados
-        const result = await PaginationServices.paginate(userRepository, page, limite, { id: "DESC" });
+        const result = await PaginationServices.paginate(userRepository, page, limite, { id: "DESC" }, { situation: true });
 
-        res.status(200).json(result);
+        res.status(200).json({
+            ...result,
+            data: result.data.map(toSafeUser),
+        });
         return;
 
     } catch (error) {
@@ -57,7 +69,7 @@ router.get("/users/:id", verifyToken, async (req: Request, res: Response) => {
             return;
         }
 
-        res.status(200).json(user);
+        res.status(200).json(toSafeUser(user));
         return;
 
     } catch (error) {
@@ -107,9 +119,6 @@ router.post("/users", verifyToken, async (req: Request, res: Response) => {
             return;
         }
 
-        //validatedData.password = await bcrypt.hash(validatedData.password, 10);
-
-
         // Verificar se a situação informada existe
         const situation = await situationRepository.findOneBy({ id: validatedData.situation });
 
@@ -120,9 +129,7 @@ router.post("/users", verifyToken, async (req: Request, res: Response) => {
             return;
         }
 
-        // Gerar o hash da senha
-        //const passwordHash = await bcrypt.hash(validatedData.password, 10);
-
+        // A criptografia da senha é feita pelo hook @BeforeInsert da entidade User
         const newUser = userRepository.create({
             name: validatedData.name,
             email: validatedData.email,
@@ -132,12 +139,9 @@ router.post("/users", verifyToken, async (req: Request, res: Response) => {
 
         await userRepository.save(newUser);
 
-        // Não devolver a senha na resposta
-        const { password, ...userWithoutPassword } = newUser;
-
         res.status(201).json({
             message: "Usuário criado com sucesso!",
-            user: userWithoutPassword,
+            user: toSafeUser(newUser),
         });
         return;
 
@@ -157,7 +161,7 @@ router.post("/users", verifyToken, async (req: Request, res: Response) => {
     }
 });
 
-
+// Rota PUT para atualizar somente a senha de um usuário
 router.put("/users-password/:id", verifyToken, async (req: Request, res: Response) => {
     try {
         const { id } = req.params;
@@ -182,16 +186,15 @@ router.put("/users-password/:id", verifyToken, async (req: Request, res: Respons
             return;
         }
 
-        //data.password = await bcrypt.hash(validatedData.password, 10);
+        // Só a senha é alterada. A criptografia é feita pelo hook da entidade User
+        user.password = validatedData.password;
 
-        userRepository.merge(user, data);
-
-        const updatedUser = await userRepository.save(user);
+        await userRepository.save(user);
 
         res.status(200).json({
             message: "Senha atualizada com sucesso!",
-            user: updatedUser,
         });
+        return;
 
     } catch (error) {
         if (error instanceof yup.ValidationError) {
@@ -201,14 +204,15 @@ router.put("/users-password/:id", verifyToken, async (req: Request, res: Respons
             return;
         }
 
+        console.log(error);
         res.status(500).json({
             message: "Erro ao atualizar senha!",
         });
+        return;
     }
 });
 
-
-
+// Rota PUT para atualizar um usuário existente
 router.put("/users/:id", verifyToken, async (req: Request, res: Response) => {
     try {
         const { id } = req.params;
@@ -278,21 +282,18 @@ router.put("/users/:id", verifyToken, async (req: Request, res: Response) => {
             situation: situation,
         };
 
-        // Só atualiza a senha se ela foi enviada
-        //if (validatedData.password) {
-        //updateData.password = await bcrypt.hash(validatedData.password, 10);
-        //}
+        // Só atualiza a senha se ela foi enviada (o hook da entidade criptografa)
+        if (validatedData.password) {
+            updateData.password = validatedData.password;
+        }
 
         userRepository.merge(user, updateData);
 
         const updatedUser = await userRepository.save(user);
 
-        // Não devolver a senha na resposta
-        const { password, ...userWithoutPassword } = updatedUser;
-
         res.status(200).json({
             message: "Usuário atualizado com sucesso!",
-            user: userWithoutPassword,
+            user: toSafeUser(updatedUser),
         });
         return;
 
@@ -312,6 +313,7 @@ router.put("/users/:id", verifyToken, async (req: Request, res: Response) => {
     }
 });
 
+// Rota DELETE para excluir um usuário
 router.delete("/users/:id", verifyToken, async (req: Request, res: Response) => {
     try {
         const { id } = req.params;
@@ -320,7 +322,6 @@ router.delete("/users/:id", verifyToken, async (req: Request, res: Response) => 
 
         // Verificar se o usuário existe
         const user = await userRepository.findOneBy({ id: parseInt(id as string) });
-
 
         if (!user) {
             res.status(404).json({
@@ -334,12 +335,13 @@ router.delete("/users/:id", verifyToken, async (req: Request, res: Response) => 
         res.status(200).json({
             message: "Usuário deletado com sucesso!",
         });
-
+        return;
 
     } catch (error) {
         res.status(500).json({
             message: "Erro ao deletar usuário!",
         });
+        return;
     }
 });
 
